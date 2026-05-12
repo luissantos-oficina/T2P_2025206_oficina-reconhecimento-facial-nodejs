@@ -1,61 +1,300 @@
 <!DOCTYPE html>
 <html>
+
 <head>
 
-<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+    <meta charset="UTF-8">
+
+    <title>Reconhecimento Facial Alunos</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+        }
+
+        video {
+            border: 2px solid black;
+        }
+
+        canvas {
+            position: absolute;
+        }
+    </style>
 
 </head>
 
 <body>
 
-<h2>Reconhecimento Facial</h2>
+    <h2>Reconhecimento Facial + Emoções</h2>
 
-<video id="video" width="720" height="560" autoplay muted></video>
+    <video id="video" width="720" height="560" autoplay muted>
+    </video>
 
-<button onclick="capture()">Capturar Foto</button>
+    <br><br>
 
-<script>
+    <button onclick="capture()">
+        Capturar Foto
+    </button>
 
-const video = document.getElementById("video");
+    <script>
 
-async function startVideo() {
+        const video =
+            document.getElementById("video");
 
-  const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        let faceMatcher;
 
-  video.srcObject = stream;
-}
+        // ============================
+        // CARREGAR MODELOS
+        // ============================
 
-startVideo();
+        async function loadModels() {
 
-async function capture() {
+            await faceapi.nets.ssdMobilenetv1.loadFromUri('/models');
 
-  const canvas = document.createElement("canvas");
+            await faceapi.nets.faceLandmark68Net.loadFromUri('/models');
 
-  canvas.width = video.width;
-  canvas.height = video.height;
+            await faceapi.nets.faceRecognitionNet.loadFromUri('/models');
 
-  const ctx = canvas.getContext("2d");
+            await faceapi.nets.faceExpressionNet.loadFromUri('/models');
 
-  ctx.drawImage(video, 0, 0);
+            console.log("Modelos carregados");
 
-  canvas.toBlob(async (blob) => {
+        }
 
-    const formData = new FormData();
+        // ============================
+        // CARREGAR ALUNOS
+        // ============================
 
-    formData.append("photo", blob);
+        async function loadStudents() {
 
-    await fetch("/upload", {
-      method: "POST",
-      body: formData
-    });
+            const labels = [
+                "LuisSantos",
+                "EduardoMachado",
+                "MartimAmorim",
+                "RuiLeite",
+                "SergioKaram",
+                "TomasGranja",
+                "RenanStrat",
+                "FredericoLeitoas",
+                "SaloPeixoto",
+                "TiagoVizela",
+                "GoncalinhoFerreirinha",
+                "MarceloPalam",
+                "RubenAlves",
+                "SantinhoDaSilva",
+                "TomasBomba",
+                "HenriqueOliveira"
+            ];
 
-    alert("Foto enviada!");
+            return Promise.all(
 
-  });
+                labels.map(async label => {
 
-}
+                    const descriptions = [];
 
-</script>
+                    for (let i = 1; i <= 1; i++) {
+
+                        const img =
+                            await faceapi.fetchImage(
+                                `/students/${label}/${i}.jpg`
+                            );
+
+                        const detection =
+                            await faceapi
+                                .detectSingleFace(img)
+                                .withFaceLandmarks()
+                                .withFaceDescriptor();
+
+                        descriptions.push(
+                            detection.descriptor
+                        );
+
+                    }
+
+                    return new faceapi
+                        .LabeledFaceDescriptors(
+                            label,
+                            descriptions
+                        );
+
+                })
+
+            );
+
+        }
+
+        // ============================
+        // CONFIGURAR RECONHECIMENTO
+        // ============================
+
+        async function setupRecognition() {
+
+            const labeledDescriptors =
+                await loadStudents();
+
+            faceMatcher =
+                new faceapi.FaceMatcher(
+                    labeledDescriptors,
+                    0.6
+                );
+
+            console.log("Reconhecimento pronto");
+
+        }
+
+        // ============================
+        // INICIAR WEBCAM
+        // ============================
+
+        async function startVideo() {
+
+            const stream =
+                await navigator
+                    .mediaDevices
+                    .getUserMedia({ video: true });
+
+            video.srcObject = stream;
+
+        }
+
+        // ============================
+        // INICIALIZAÇÃO
+        // ============================
+
+        async function init() {
+
+            await loadModels();
+
+            await setupRecognition();
+
+            await startVideo();
+
+        }
+
+        init();
+
+        // ============================
+        // CAPTURAR FOTO
+        // ============================
+
+        async function capture() {
+
+            const detections =
+                await faceapi
+                    .detectAllFaces(video)
+                    .withFaceLandmarks()
+                    .withFaceExpressions()
+                    .withFaceDescriptors();
+
+            if (detections.length === 0) {
+
+                alert("Nenhum rosto detectado");
+
+                return;
+
+            }
+
+            // ============================
+            // DETECTAR EMOÇÃO
+            // ============================
+
+            const expressions =
+                detections[0].expressions;
+
+            let emotion = "neutral";
+
+            let max = 0;
+
+            for (let key in expressions) {
+
+                if (expressions[key] > max) {
+
+                    max = expressions[key];
+                    emotion = key;
+
+                }
+
+            }
+
+            console.log("Emoção:", emotion);
+
+            // ============================
+            // IDENTIFICAR ALUNO
+            // ============================
+
+            const bestMatch =
+                faceMatcher
+                    .findBestMatch(
+                        detections[0].descriptor
+                    );
+
+            const name =
+                bestMatch.toString();
+
+            console.log("Aluno:", name);
+
+            // ============================
+            // CAPTURAR IMAGEM
+            // ============================
+
+            const snapshot =
+                document.createElement("canvas");
+
+            snapshot.width = video.width;
+
+            snapshot.height = video.height;
+
+            const ctx = snapshot.getContext("2d");
+
+            ctx.drawImage(
+                video,
+                0,
+                0
+            );
+
+            snapshot.toBlob(
+                async (blob) => {
+
+                    const formData =
+                        new FormData();
+
+                    formData.append(
+                        "photo",
+                        blob
+                    );
+
+                    formData.append(
+                        "emotion",
+                        emotion
+                    );
+
+                    formData.append(
+                        "name",
+                        name
+                    );
+
+                    await fetch("/upload", {
+
+                        method: "POST",
+
+                        body: formData
+
+                    });
+
+                    alert(
+                        "Aluno: " + name +
+                        "\nEmoção: " + emotion
+                    );
+
+                });
+
+        }
+
+    </script>
 
 </body>
+
 </html>
