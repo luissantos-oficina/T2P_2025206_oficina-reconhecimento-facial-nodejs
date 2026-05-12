@@ -1,2 +1,9 @@
 # T2P_2025206_oficina-reconhecimento-facial-nodejs
 Projeto de reconhecimento facial com nodejs e supabase
+
+# supabase database pass
+cPrACKsnJYVY8Ak6
+
+api-url : https://xucbvmbpybjqrarkngux.supabase.co/rest/v1/
+
+anon public key : eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1Y2J2bWJweWJqcXJhcmtuZ3V4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1ODczOTYsImV4cCI6MjA5NDE2MzM5Nn0.1xQh8GgcVEg1CsZjdaYZ35q3SyzIGsYtPHprm2mGYAg
